@@ -27,7 +27,9 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
 | Vzhled | Short – netestovaná / Short – testovaná | červená / červená | barva short M2 podle stavu; výchozí stejná, liší se krytím |
 | Vzhled | Prolomená | šedá | long i short |
 | Vzhled | Tečka testu | černá | tečka v místě prvního testu |
-| Vzhled | Krytí – netestovaná / testovaná / prolomená | 70 / 12 / 8 % | krytí boxu |
+| Vzhled | Krytí – netestovaná / testovaná / prolomená | 70 / 12 / 8 % | krytí výplně boxu |
+| Vzhled | Krytí – rámeček a hrana netestované | 100 % | krytí rámečku boxu a vodorovné hrany netestované M2 (0 = neviditelné) |
+| Vzhled | Čára – netestovaná / testovaná / prolomená | ano / ano / ano | kreslit vodorovnou hranu od boxu doprava, pro každý stav zvlášť |
 | Vzhled | EdgeWidth | 1 | tloušťka hrany |
 | Vzhled | ShowTestMarker | ano | tečka na hraně v místě prvního testu |
 | Vzhled | ShowChartLabel | ne | vypisovat název indikátoru vlevo nahoře v grafu (v okně Indicators je název vidět vždy) |
@@ -96,6 +98,8 @@ Prověřeno 1. 11. 2026:
 - Chyba v Logu `Indicator 'Footprints' … only 4 bars` patří vendor indikátoru Footprints (málo barů), ne M2Zones.
 
 ## Historie
+- **1.2.1 (2026-12-02)** – nové „Krytí – rámeček a hrana netestované (%)“ (výchozí 100 % = beze změny) a přepínače
+  „Čára – netestovaná / testovaná / prolomená“ pro vypnutí vodorovné hrany u každého stavu zvlášť.
 - **1.2.0 (2026-11-13)** – nová varianta CandidateMode = HH_LL_OB_GAP (HH/LL/OB/GAP): vyhrává 123Gap > outside
   svíčka > vyšší low (short) / nižší high (long); po potvrzení se ostatní čekající zahodí. Default zůstává AllPending.
   Nápis M2_L / M2_S (ShowM2Labels): prolomená v pravém horním rohu boxu, netestovaná nad pravým koncem hrany.

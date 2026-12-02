@@ -1,3 +1,8 @@
+## 1.2.1 - 2026-12-02
+- Nové "Krytí – rámeček a hrana netestované (%)" (OpacityUntestedEdge, Vzhled, výchozí 100 %): zesvětlí rámeček boxu i vodorovnou hranu netestované M2; výplň dál řídí "Krytí – netestovaná". 0 = rámeček i hrana neviditelné
+- Nové přepínače "Čára – netestovaná / testovaná / prolomená" (ShowLineUntested / ShowLineTested / ShowLineBroken, výchozí zapnuto): vypnou vodorovnou hranu od boxu doprava pro daný stav. Box, tečka testu a nápis M2_L / M2_S zůstávají
+- Výchozí hodnoty = vzhled 1.2.0; uložené šablony a M2 Trend AOS beze změny (vlastnosti nejsou NinjaScriptProperty)
+
 ## 1.2.0 - 2026-11-13
 - Nová varianta CandidateMode = HH_LL_OB_GAP ("HH/LL/OB/GAP", docs/UPRESNENI_M2.md). Pattern = M2 … potvrzovací svíčka, uvnitř žádná další M2 ve stejném směru
 - Z čekajících kandidátů vyhrává nejlepší: 123Gap (svíčka 3 celá za svíčkou 1 → svíčka 1 je M2 bez ohledu na cokoli) > outside svíčka (high >= a low <= předchozí svíčky, aspoň jedno ostře; dokud čeká, potvrzení ostatních kandidátů se ignoruje) > short vyšší low / long nižší high (shoda → novější)

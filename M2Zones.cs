@@ -6,6 +6,8 @@
 // - Vzhled určuje jen stav (netestovaná / testovaná / prolomená), nikdy stáří zóny.
 // - Calculate.OnBarClose, bez repaintu. Čekající kandidáti se nekreslí.
 //
+// 1.2.1 (2026-12-02): Krytí – rámeček a hrana netestované (%) (OpacityUntestedEdge, default 100 = beze změny);
+//                     Čára – netestovaná / testovaná / prolomená: vodorovnou hranu lze vypnout pro každý stav zvlášť.
 // 1.2.0 (2026-11-13): CandidateMode = HH_LL_OB_GAP (varianta HH/LL/OB/GAP, docs/UPRESNENI_M2.md) – z čekajících
 //                     kandidátů vyhrává 123Gap (svíčka 3 celá za svíčkou 1) > outside svíčka (na její potvrzení se čeká)
 //                     > short vyšší Low / long nižší High. Po potvrzení se ostatní čekající ve směru zahodí. Výchozí
@@ -90,7 +92,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 		// Jen pro datové vlákno (DebugLog).
 		private readonly List<M2Event> pendingEvents = new List<M2Event>();
 
-		private const string M2ZonesVersion = "1.2.0";
+		private const string M2ZonesVersion = "1.2.1";
 
 		// V okně Indicators (klony ve SetDefaults / Configure) je vidět název.
 		// V běžícím grafu se text vlevo nahoře nevypisuje, pokud není zapnuté ShowChartLabel.
@@ -133,6 +135,10 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 				OpacityUntested				= 70;
 				OpacityTested				= 12;
 				OpacityBroken				= 8;
+				OpacityUntestedEdge			= 100;
+				ShowLineUntested			= true;
+				ShowLineTested				= true;
+				ShowLineBroken				= true;
 				EdgeWidth					= 1;
 				ShowTestMarker				= true;
 				ShowChartLabel				= false;
@@ -242,7 +248,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 				{
 					Brush b = ColorFor(dir == 0, s);
 					fillDx[dir, s] = b.ToDxBrush(RenderTarget, fillOpacity[s]);
-					edgeDx[dir, s] = b.ToDxBrush(RenderTarget, s == StyleUntested ? 1f : EdgeOpacity(fillOpacity[s]));
+					edgeDx[dir, s] = b.ToDxBrush(RenderTarget, s == StyleUntested ? Pct(OpacityUntestedEdge) : EdgeOpacity(fillOpacity[s]));
 				}
 
 			markerDx = (TestMarkerColor ?? Brushes.Black).ToDxBrush(RenderTarget, 1f);
@@ -279,6 +285,16 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 			else
 				b = isLong ? LongUntestedColor : ShortUntestedColor;
 			return b ?? Brushes.Gray;
+		}
+
+		// Vodorovná hrana od boxu doprava – lze vypnout pro každý stav zvlášť (1.2.1).
+		private bool ShowLineFor(int style)
+		{
+			if (style == StyleBroken)
+				return ShowLineBroken;
+			if (style == StyleTested)
+				return ShowLineTested;
+			return ShowLineUntested;
 		}
 
 		private static Brush Frozen(Brush b)
@@ -399,7 +415,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 						RenderTarget.DrawRectangle(rect, edge, style == StyleUntested ? 2f : 1f);
 
 					// Hrana od potvrzovací svíčky doprava – do prolomení, jinak do aktuální svíčky.
-					if (xEnd > xConf)
+					if (xEnd > xConf && ShowLineFor(style))
 					{
 						SharpDX.Vector2 p1 = new SharpDX.Vector2(xConf, yEdge);
 						SharpDX.Vector2 p2 = new SharpDX.Vector2(xEnd, yEdge);
@@ -576,18 +592,32 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 		[Display(Name = "Krytí – prolomená (%)", Order = 18, GroupName = "Vzhled")]
 		public int OpacityBroken { get; set; }
 
+		// 1.2.1. Bez [NinjaScriptProperty] – generovaný kód beze změny, starší šablony dostanou výchozí hodnoty (= vzhled 1.2.0).
+		[Range(0, 100)]
+		[Display(Name = "Krytí – rámeček a hrana netestované (%)", Description = "Krytí rámečku boxu a vodorovné hrany netestované M2. Výplň řídí „Krytí – netestovaná“. 0 = neviditelné.", Order = 19, GroupName = "Vzhled")]
+		public int OpacityUntestedEdge { get; set; }
+
+		[Display(Name = "Čára – netestovaná", Description = "Kreslit vodorovnou hranu od boxu doprava.", Order = 20, GroupName = "Vzhled")]
+		public bool ShowLineUntested { get; set; }
+
+		[Display(Name = "Čára – testovaná", Description = "Kreslit vodorovnou hranu od boxu doprava.", Order = 21, GroupName = "Vzhled")]
+		public bool ShowLineTested { get; set; }
+
+		[Display(Name = "Čára – prolomená", Description = "Kreslit vodorovnou hranu od boxu doprava.", Order = 22, GroupName = "Vzhled")]
+		public bool ShowLineBroken { get; set; }
+
 		[Range(1, 10)]
-		[Display(Name = "EdgeWidth", Description = "Tloušťka hrany.", Order = 19, GroupName = "Vzhled")]
+		[Display(Name = "EdgeWidth", Description = "Tloušťka hrany.", Order = 23, GroupName = "Vzhled")]
 		public int EdgeWidth { get; set; }
 
-		[Display(Name = "ShowTestMarker", Description = "Tečka na hraně v místě prvního testu.", Order = 20, GroupName = "Vzhled")]
+		[Display(Name = "ShowTestMarker", Description = "Tečka na hraně v místě prvního testu.", Order = 24, GroupName = "Vzhled")]
 		public bool ShowTestMarker { get; set; }
 
-		[Display(Name = "ShowChartLabel", Description = "Vypisovat název indikátoru vlevo nahoře v grafu.", Order = 21, GroupName = "Vzhled")]
+		[Display(Name = "ShowChartLabel", Description = "Vypisovat název indikátoru vlevo nahoře v grafu.", Order = 25, GroupName = "Vzhled")]
 		public bool ShowChartLabel { get; set; }
 
 		// 1.2.0. Bez [NinjaScriptProperty] – generovaný kód beze změny.
-		[Display(Name = "ShowM2Labels", Description = "Nápis M2_L / M2_S: u prolomené M2 v pravém horním rohu boxu, u netestované nad pravým koncem hrany.", Order = 22, GroupName = "Vzhled")]
+		[Display(Name = "ShowM2Labels", Description = "Nápis M2_L / M2_S: u prolomené M2 v pravém horním rohu boxu, u netestované nad pravým koncem hrany.", Order = 26, GroupName = "Vzhled")]
 		public bool ShowM2Labels { get; set; }
 
 		// --- Svíčky ---
