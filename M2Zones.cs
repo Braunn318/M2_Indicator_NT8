@@ -6,6 +6,8 @@
 // - Vzhled určuje jen stav (netestovaná / testovaná / prolomená), nikdy stáří zóny.
 // - Calculate.OnBarClose, bez repaintu. Čekající kandidáti se nekreslí.
 //
+// 1.2.2 (2026-12-02): Challenger behaviour (Logika, výchozí vypnuto, jen AllPending): nově potvrzená M2 smaže starší
+//                     netestovanou M2 ve stejném směru, se kterou se box překrývá cenově i časově (jako Challenger v CWCharts).
 // 1.2.1 (2026-12-02): Krytí – rámeček a hrana netestované (%) (OpacityUntestedEdge, default 100 = beze změny);
 //                     Čára – netestovaná (zap/vyp) a testovaná / prolomená (Full / ToFirstTest / Hidden): hranu lze
 //                     vypnout pro každý stav zvlášť, u testované a prolomené i zkrátit jen do prvního testu.
@@ -101,7 +103,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 		// Jen pro datové vlákno (DebugLog).
 		private readonly List<M2Event> pendingEvents = new List<M2Event>();
 
-		private const string M2ZonesVersion = "1.2.1";
+		private const string M2ZonesVersion = "1.2.2";
 
 		// V okně Indicators (klony ve SetDefaults / Configure) je vidět název.
 		// V běžícím grafu se text vlevo nahoře nevypisuje, pokud není zapnuté ShowChartLabel.
@@ -133,6 +135,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 				CandidateMode				= M2ZonesCandidateMode.AllPending;
 				MaxPendingBars				= 0;
 				NewestConfirmedOnly			= true;
+				ChallengerBehaviour			= false;
 				DebugLog					= false;
 
 				LongUntestedColor			= Brushes.LimeGreen;
@@ -177,10 +180,11 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 				engine.Mode				= CandidateMode;
 				engine.MaxPendingBars	= MaxPendingBars;
 				engine.NewestConfirmedOnly	= NewestConfirmedOnly;
+				engine.ChallengerBehaviour	= ChallengerBehaviour;
 				engine.CollectEvents	= DebugLog;
 				if (DebugLog)
-					Print(string.Format("M2Zones {0} | {1} | CandidateMode {2}, MaxPendingBars {3}, NewestConfirmedOnly {4} | čas M2 | směr | událost | high | low",
-						M2ZonesVersion, Instrument != null ? Instrument.FullName : "", CandidateMode, MaxPendingBars, NewestConfirmedOnly));
+					Print(string.Format("M2Zones {0} | {1} | CandidateMode {2}, MaxPendingBars {3}, NewestConfirmedOnly {4}, ChallengerBehaviour {5} | čas M2 | směr | událost | high | low",
+						M2ZonesVersion, Instrument != null ? Instrument.FullName : "", CandidateMode, MaxPendingBars, NewestConfirmedOnly, ChallengerBehaviour));
 			}
 			else if (State == State.Terminated)
 			{
@@ -226,6 +230,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 					case M2EventKind.Expired:	what = "ZAHOZENO (MaxPendingBars) " + BarTime(e.EventBar); break;
 					case M2EventKind.Tested:	what = "TEST " + BarTime(e.EventBar); break;
 					case M2EventKind.Superseded:	what = "NAHRAZENO novější M2 potvrzenou svíčkou " + BarTime(e.EventBar); break;
+					case M2EventKind.Challenged:	what = "SMAZÁNO (Challenger) překrytím M2 potvrzenou svíčkou " + BarTime(e.EventBar); break;
 					default:					what = "PROLOMENO " + BarTime(e.EventBar); break;
 				}
 				Print(string.Format("{0} | {1} | {2} | {3} | {4}",
@@ -510,6 +515,10 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 		[Display(Name = "NewestConfirmedOnly", Description = "Když jedna svíčka potvrdí víc kandidátů, kreslí se jen nejnovější a starší čekající ve stejném směru se zahodí (žádné dva boxy v sobě). Vypnuto = chování 1.1.0.", Order = 8, GroupName = "Logika")]
 		public bool NewestConfirmedOnly { get; set; }
 
+		// Nové v 1.2.2. Bez [NinjaScriptProperty] – generovaný kód beze změny; M2 Trend AOS má v enginu vypnuto.
+		[Display(Name = "Challenger behaviour", Description = "Jen pro CandidateMode = AllPending (chování jako indikátor Challenger v CWCharts). Když se nově potvrzená M2 překrývá se starší netestovanou M2 ve stejném směru – boxy se protínají cenově (range High–Low) i časově (nová M2 svíčka leží nejpozději na potvrzovací svíčce starší) – platí jen ta nejnovější a starší se smaže. Testované a prolomené M2 zůstávají. Vypnuto = beze změny.", Order = 9, GroupName = "Logika")]
+		public bool ChallengerBehaviour { get; set; }
+
 		// --- Ladění ---
 		[Display(Name = "DebugLog", Description = "Vypisovat do NinjaScript Output každou událost: kandidát, potvrzení (kým), zrušení, test, prolomení.", Order = 1, GroupName = "Ladění")]
 		public bool DebugLog { get; set; }
@@ -718,7 +727,8 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 		Expired,
 		Tested,
 		Broken,
-		Superseded
+		Superseded,
+		Challenged
 	}
 
 	// Událost pro ladicí výpis (DebugLog). M2Bar = svíčka M2 / kandidáta, EventBar = svíčka, která událost způsobila.
@@ -763,6 +773,8 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 		// 1.1.1: svíčka, která potvrdí víc kandidátů, vytvoří jen M2 z nejnovějšího; starší čekající ve stejném
 		// směru se zahodí. false = chování 1.1.0 (každý potvrzený kandidát = vlastní M2).
 		public bool				NewestConfirmedOnly	= true;
+		// 1.2.2 Challenger behaviour (jen AllPending): nová M2 smaže překrytou starší netestovanou M2 ve stejném směru.
+		public bool				ChallengerBehaviour;
 		// true = sbírat události pro ladicí výpis (TakeEvents). false = žádná režie.
 		public bool				CollectEvents;
 
@@ -810,6 +822,11 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 					ProcessPending(longPending, true, bar, high, low, close);
 					ProcessPending(shortPending, false, bar, high, low, close);
 				}
+
+				// (1b) 1.2.2 Challenger behaviour (jen AllPending): nová M2 smaže starší netestované M2 ve stejném směru,
+				//      jejichž box překrývá cenově i časově. Před krokem (2) – rozhoduje stav v okamžiku potvrzení.
+				if (ChallengerBehaviour && Mode == M2ZonesCandidateMode.AllPending)
+					firstNew = RemoveChallenged(firstNew, bar);
 
 				// (2) Stav potvrzených zón – test hrany a prolomení (close za opačnou hranou).
 				//     Zóny potvrzené touto svíčkou se přeskočí (potvrzovací svíčka není test).
@@ -983,6 +1000,32 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 			}
 			if (keep < list.Count)
 				list.RemoveRange(keep, list.Count - keep);
+		}
+
+		// Pro každou M2 potvrzenou touto svíčkou (index >= firstNew, vzestupně) smaže starší netestované M2 ve stejném
+		// směru, se kterými se box překrývá: cenově (range High–Low) i časově (M2 svíčka nové <= potvrzovací svíčka staré;
+		// starší zóna má vždy ConfBar <= nové). Vrací posunutý firstNew (mazané zóny leží před ním nebo mezi novými).
+		private int RemoveChallenged(int firstNew, int bar)
+		{
+			for (int n = firstNew; n < zones.Count; n++)
+			{
+				M2Zone nz = zones[n];
+				for (int i = n - 1; i >= 0; i--)
+				{
+					M2Zone z = zones[i];
+					if (z.IsLong != nz.IsLong || z.State != M2ZoneState.Untested)
+						continue;
+					if (nz.Low > z.High || nz.High < z.Low || nz.M2Bar > z.ConfBar)
+						continue;
+
+					AddEvent(M2EventKind.Challenged, z.IsLong, z.M2Bar, bar, z.High, z.Low);
+					zones.RemoveAt(i);
+					n--;
+					if (i < firstNew)
+						firstNew--;
+				}
+			}
+			return firstNew;
 		}
 
 		private void AddEvent(M2EventKind kind, bool isLong, int m2Bar, int eventBar, double high, double low)

@@ -1,3 +1,9 @@
+## 1.2.2 - 2026-12-02
+- Nová volba "Challenger behaviour" (ChallengerBehaviour, Logika, výchozí vypnuto) – chování jako indikátor Challenger v CWCharts. Jen pro CandidateMode = AllPending
+- Když se nově potvrzená M2 překrývá se starší netestovanou M2 ve stejném směru – boxy se protínají cenově (range High–Low) i časově (nová M2 svíčka nejpozději na potvrzovací svíčce starší) – platí jen nejnovější a starší se smaže. Testované a prolomené M2 zůstávají
+- Rozhoduje stav v okamžiku potvrzení (před testem / prolomením na potvrzovací svíčce). DebugLog: SMAZÁNO (Challenger)
+- Vypnuto = beze změny; M2 Trend AOS beze změny (vlastnost není NinjaScriptProperty, engine má výchozí vypnuto)
+
 ## 1.2.1 - 2026-12-02
 - Nové "Krytí – rámeček a hrana netestované (%)" (OpacityUntestedEdge, Vzhled, výchozí 100 %): zesvětlí rámeček boxu i vodorovnou hranu netestované M2; výplň dál řídí "Krytí – netestovaná". 0 = rámeček i hrana neviditelné
 - Nové volby čáry (vodorovná hrana od boxu doprava) pro každý stav zvlášť: "Čára – netestovaná" (ShowLineUntested, zap/vyp), "Čára – testovaná" a "Čára – prolomená" (LineTested / LineBroken: Full = do aktuální svíčky / do prolomení, ToFirstTest = jen do prvního testu, Hidden = bez čáry). Výchozí zapnuto / Full. Box, tečka testu a nápis M2_L / M2_S zůstávají

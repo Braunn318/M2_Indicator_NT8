@@ -20,6 +20,7 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
 | Logika | CandidateMode | AllPending | **1.1**: AllPending = každá negativní / pozitivní svíčka čeká, dokud se nepotvrdí nebo nezruší; OnlyLast = chování 1.0.x (jen pro porovnání); **1.2**: HH_LL_OB_GAP = varianta HH/LL/OB/GAP (viz níže) |
 | Logika | MaxPendingBars | 0 | **1.1**: kandidát starší než N svíček se zahodí (jen výkon); 0 = bez limitu |
 | Logika | NewestConfirmedOnly | ano | **1.1.1**: když jedna svíčka potvrdí víc kandidátů, kreslí se jen nejnovější; starší čekající ve stejném směru se zahodí (žádné dva boxy v sobě). Vypnuto = chování 1.1.0 |
+| Logika | Challenger behaviour | ne | **1.2.2**, jen AllPending: nová M2 smaže starší netestovanou M2 ve stejném směru, se kterou se box překrývá cenově i časově (jako Challenger v CWCharts) |
 | Ladění | DebugLog | ne | **1.1**: výpis každé události do NinjaScript Output (viz kap. 4) |
 | Vzhled | Long – netestovaná / Long – testovaná | lime / lime | barva long M2 podle stavu; výchozí stejná, liší se krytím |
 | Vzhled | Short – netestovaná / Short – testovaná | červená / červená | barva short M2 podle stavu; výchozí stejná, liší se krytím |
@@ -54,6 +55,10 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
   za svíčkou 1 – svíčka 1 je M2 bez ohledu na cokoli) > **outside** svíčka (high ≥ a low ≤ předchozí svíčky, aspoň
   jedno ostře; dokud čeká, potvrzení ostatních se ignoruje) > short **vyšší low** / long **nižší high**. Po potvrzení
   se ostatní čekající ve stejném směru zahodí (DebugLog `NAHRAZENO …`) a M2 se hledá znovu. Long a short nezávisle.
+- **Challenger behaviour (1.2.2, jen CandidateMode = AllPending, výchozí vypnuto)**: chování jako indikátor Challenger
+  v CWCharts. Když se nově potvrzená M2 překrývá se starší **netestovanou** M2 ve stejném směru – boxy se protínají
+  cenově (range High–Low) i časově (nová M2 svíčka leží nejpozději na potvrzovací svíčce starší) – platí jen nejnovější
+  a starší se smaže (DebugLog `SMAZÁNO (Challenger) …`). Testované a prolomené M2 zůstávají.
 - **Box** = range M2 svíčky od M2 po potvrzovací svíčku. **Hrana** = čára od potvrzení doprava až do aktuální
   (tvořící se) svíčky – je vidět hned po potvrzení (1.1.1; dřív končila na poslední uzavřené svíčce).
 - **Netestovaná**: sytá barva, plná hrana. **Testovaná** (první dotek hrany po potvrzení): stejná barva, nízké krytí, přerušovaná.
@@ -84,6 +89,8 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
 - [ ] **1.1.1** Hrana nové M2 je vidět hned na tvořící se svíčce po potvrzení a vede až k ní.
 - [ ] **1.2** CandidateMode = HH_LL_OB_GAP: v DebugLog u každé M2 zkontrolovat, že vyhrál gap / outside / nejlepší
       low (high) a ostatní jsou `NAHRAZENO`; mezi M2 a potvrzovací svíčkou žádná další M2 ve stejném směru.
+- [ ] **1.2.2** AllPending + Challenger behaviour: žádné dva netestované boxy ve stejném směru přes sebe (cena i čas);
+      v DebugLog u smazané M2 řádek `SMAZÁNO (Challenger) …`. Testované a prolomené zůstávají.
 - [ ] **1.1** Porovnání s CW Challenger (M2), 12. 11. 2026 14:00–16:45: každý rozdíl jde vysvětlit pravidly (DebugLog).
 
 ## 6. Když replay / OF graf nic neukazuje (není to M2Zones)
@@ -97,6 +104,8 @@ Prověřeno 1. 11. 2026:
 - Chyba v Logu `Indicator 'Footprints' … only 4 bars` patří vendor indikátoru Footprints (málo barů), ne M2Zones.
 
 ## Historie
+- **1.2.2 (2026-12-02)** – Challenger behaviour (Logika, jen AllPending, výchozí vypnuto): nová M2 smaže starší
+  netestovanou M2 ve stejném směru, se kterou se box překrývá cenově i časově.
 - **1.2.1 (2026-12-02)** – nové „Krytí – rámeček a hrana netestované (%)“ (výchozí 100 % = beze změny) a přepínače
   „Čára – netestovaná / testovaná / prolomená“ pro vypnutí vodorovné hrany u každého stavu zvlášť; u testované
   a prolomené lze hranu zkrátit jen do prvního testu (ToFirstTest).
