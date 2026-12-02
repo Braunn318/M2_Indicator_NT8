@@ -21,6 +21,7 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
 | Logika | MaxPendingBars | 0 | **1.1**: kandidát starší než N svíček se zahodí (jen výkon); 0 = bez limitu |
 | Logika | NewestConfirmedOnly | ano | **1.1.1**: když jedna svíčka potvrdí víc kandidátů, kreslí se jen nejnovější; starší čekající ve stejném směru se zahodí (žádné dva boxy v sobě). Vypnuto = chování 1.1.0 |
 | Logika | Počet zón na stranu / Max. stáří zóny / Mazat zóny proražené zavírací cenou | 0 / 0 / ne | **1.2.2**, limity zón jako CW Challenger (M2): kreslí se jen N nejnovějších zón na stranu; zóna zmizí N svíček po potvrzení; proražená (close za opačnou hranou) se smaže. 0 / ne = beze změny. CW výchozí 200 / 2000 / ne |
+| Logika | Potvrzení i dotykem (na tick) | ne | **1.2.3**, jako CW Challenger: svíčka potvrdí M2, i když se hrany přesně dotýkají (long: Low = High M2, short: High = Low M2). Vypnuto = svíčka celá za hranou |
 | Ladění | DebugLog | ne | **1.1**: výpis každé události do NinjaScript Output (viz kap. 4) |
 | Vzhled | Long – netestovaná / Long – testovaná | lime / lime | barva long M2 podle stavu; výchozí stejná, liší se krytím |
 | Vzhled | Short – netestovaná / Short – testovaná | červená / červená | barva short M2 podle stavu; výchozí stejná, liší se krytím |
@@ -59,6 +60,10 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
   (kreslí se N nejnovějších M2 v každém směru, starší se jen nekreslí; 0 = všechny), **Max. stáří zóny** (zóna zmizí N svíček
   po potvrzení, v jakémkoli stavu; 0 = bez limitu) a **Mazat zóny proražené zavírací cenou** (prolomená zóna se smaže
   úplně a nepočítá se do počtu na stranu). Platí pro všechny CandidateMode. Výchozí 0 / 0 / ne = chování 1.2.1.
+- **Potvrzení i dotykem (1.2.3, Logika)**: CW Challenger bere za potvrzení i svíčku, která se hrany M2 dotkne přesně
+  na tick (long: Low = High M2). Zapnuto = stejně; vypnuto (výchozí) = svíčka musí být celá za hranou. Platí pro všechny
+  CandidateMode. Prolomené zóny CW kreslí dál v barvě směru – pro podobný vzhled zapnout ShowBroken a zvýšit krytí
+  / změnit barvu prolomené.
 - **Box** = range M2 svíčky od M2 po potvrzovací svíčku. **Hrana** = čára od potvrzení doprava až do aktuální
   (tvořící se) svíčky – je vidět hned po potvrzení (1.1.1; dřív končila na poslední uzavřené svíčce).
 - **Netestovaná**: sytá barva, plná hrana. **Testovaná** (první dotek hrany po potvrzení): stejná barva, nízké krytí, přerušovaná.
@@ -89,6 +94,8 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
 - [ ] **1.1.1** Hrana nové M2 je vidět hned na tvořící se svíčce po potvrzení a vede až k ní.
 - [ ] **1.2** CandidateMode = HH_LL_OB_GAP: v DebugLog u každé M2 zkontrolovat, že vyhrál gap / outside / nejlepší
       low (high) a ostatní jsou `NAHRAZENO`; mezi M2 a potvrzovací svíčkou žádná další M2 ve stejném směru.
+- [ ] **1.2.3** Potvrzení i dotykem = ano: M2, jejíž potvrzovací svíčka má low přesně na high M2 (long), se nakreslí;
+      vypnuto se nenakreslí. Porovnat s CW Challengerem na stejném úseku.
 - [ ] **1.2.2** Počet zón na stranu = 3: v každém směru jsou vidět max. 3 nejnovější M2. Mazat proražené = ano:
       po close za opačnou hranou zóna zmizí. Max. stáří = 100: zóna zmizí 100 svíček po potvrzení.
 - [ ] **1.1** Porovnání s CW Challenger (M2), 12. 11. 2026 14:00–16:45: každý rozdíl jde vysvětlit pravidly (DebugLog).
@@ -104,6 +111,7 @@ Prověřeno 1. 11. 2026:
 - Chyba v Logu `Indicator 'Footprints' … only 4 bars` patří vendor indikátoru Footprints (málo barů), ne M2Zones.
 
 ## Historie
+- **1.2.3 (2026-12-02)** – Potvrzení i dotykem (na tick) jako CW Challenger (Logika; výchozí vypnuto = beze změny).
 - **1.2.2 (2026-12-02)** – limity zón jako CW Challenger (M2): Počet zón na stranu, Max. stáří zóny a Mazat zóny
   proražené zavírací cenou (Logika; výchozí = beze změny).
 - **1.2.1 (2026-12-02)** – nové „Krytí – rámeček a hrana netestované (%)“ (výchozí 100 % = beze změny) a přepínače

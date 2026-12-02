@@ -1,3 +1,7 @@
+## 1.2.3 - 2026-12-02
+- Nové "Potvrzení i dotykem (na tick)" (ConfirmOnTouch, Logika, výchozí vypnuto): svíčka potvrdí M2, i když se hrany přesně dotýkají (long: Low = High M2, short: High = Low M2), jako CW Challenger. Vypnuto = svíčka musí být celá za hranou (dosavadní chování). Platí pro všechny CandidateMode
+- M2 Trend AOS beze změny (vlastnost není NinjaScriptProperty, engine má výchozí vypnuto)
+
 ## 1.2.2 - 2026-12-02
 - Limity zón podle návodu CW Challenger (M2) v CWcharts, skupina Logika, platí pro všechny CandidateMode:
 - "Počet zón na stranu (0 = všechny)" (MaxZonesPerSide): v každém směru se kreslí jen N nejnovějších M2 (počítají se zobrazené, včetně testovaných a prolomených, pokud nejsou skryté nebo smazané). Starší se jen nekreslí – když novější zmizí (průraz se zapnutým mazáním, stáří), starší se znovu ukáže. CW výchozí 200

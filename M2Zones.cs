@@ -6,6 +6,8 @@
 // - Vzhled určuje jen stav (netestovaná / testovaná / prolomená), nikdy stáří zóny.
 // - Calculate.OnBarClose, bez repaintu. Čekající kandidáti se nekreslí.
 //
+// 1.2.3 (2026-12-02): Potvrzení i dotykem (ConfirmOnTouch, Logika, default vypnuto): svíčka potvrdí M2 i když se
+//                     hrany přesně dotýkají (long: Low = High M2, short: High = Low M2), jako CW Challenger.
 // 1.2.2 (2026-12-02): limity zón jako CW Challenger (M2), Logika: Počet zón na stranu (MaxZonesPerSide), Max. stáří
 //                     zóny (MaxZoneAgeBars, od potvrzení), Mazat zóny proražené zavírací cenou (DeleteBrokenZones).
 //                     Výchozí 0 / 0 / ne = beze změny.
@@ -104,7 +106,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 		// Jen pro datové vlákno (DebugLog).
 		private readonly List<M2Event> pendingEvents = new List<M2Event>();
 
-		private const string M2ZonesVersion = "1.2.2";
+		private const string M2ZonesVersion = "1.2.3";
 
 		// V okně Indicators (klony ve SetDefaults / Configure) je vidět název.
 		// V běžícím grafu se text vlevo nahoře nevypisuje, pokud není zapnuté ShowChartLabel.
@@ -139,6 +141,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 				MaxZonesPerSide				= 0;
 				MaxZoneAgeBars				= 0;
 				DeleteBrokenZones			= false;
+				ConfirmOnTouch				= false;
 				DebugLog					= false;
 
 				LongUntestedColor			= Brushes.LimeGreen;
@@ -185,10 +188,11 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 				engine.NewestConfirmedOnly	= NewestConfirmedOnly;
 				engine.MaxZoneAgeBars		= MaxZoneAgeBars;
 				engine.DeleteBrokenZones	= DeleteBrokenZones;
+				engine.ConfirmOnTouch		= ConfirmOnTouch;
 				engine.CollectEvents	= DebugLog;
 				if (DebugLog)
-					Print(string.Format("M2Zones {0} | {1} | CandidateMode {2}, MaxPendingBars {3}, NewestConfirmedOnly {4}, MaxZonesPerSide {5}, MaxZoneAgeBars {6}, DeleteBrokenZones {7} | čas M2 | směr | událost | high | low",
-						M2ZonesVersion, Instrument != null ? Instrument.FullName : "", CandidateMode, MaxPendingBars, NewestConfirmedOnly, MaxZonesPerSide, MaxZoneAgeBars, DeleteBrokenZones));
+					Print(string.Format("M2Zones {0} | {1} | CandidateMode {2}, MaxPendingBars {3}, NewestConfirmedOnly {4}, MaxZonesPerSide {5}, MaxZoneAgeBars {6}, DeleteBrokenZones {7}, ConfirmOnTouch {8} | čas M2 | směr | událost | high | low",
+						M2ZonesVersion, Instrument != null ? Instrument.FullName : "", CandidateMode, MaxPendingBars, NewestConfirmedOnly, MaxZonesPerSide, MaxZoneAgeBars, DeleteBrokenZones, ConfirmOnTouch));
 			}
 			else if (State == State.Terminated)
 			{
@@ -534,6 +538,9 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 		[Display(Name = "Mazat zóny proražené zavírací cenou", Description = "Jako CW Challenger: zóna zmizí, jakmile ji close prorazí – v grafu zůstanou jen platné (netestované a testované) zóny. Na rozdíl od ShowBroken se prolomená zóna smaže úplně a nepočítá se do „Počet zón na stranu“.", Order = 11, GroupName = "Logika")]
 		public bool DeleteBrokenZones { get; set; }
 
+		[Display(Name = "Potvrzení i dotykem (na tick)", Description = "Svíčka potvrdí M2, i když se hrany přesně dotýkají (long: Low = High M2, short: High = Low M2), jako CW Challenger. Vypnuto = svíčka musí být celá za hranou.", Order = 12, GroupName = "Logika")]
+		public bool ConfirmOnTouch { get; set; }
+
 		// --- Ladění ---
 		[Display(Name = "DebugLog", Description = "Vypisovat do NinjaScript Output každou událost: kandidát, potvrzení (kým), zrušení, test, prolomení.", Order = 1, GroupName = "Ladění")]
 		public bool DebugLog { get; set; }
@@ -790,6 +797,8 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 		// 1.2.2 limity zón jako CW Challenger (M2). Výchozí = nic se nemaže (chování 1.2.1).
 		public bool				DeleteBrokenZones;
 		public int				MaxZoneAgeBars;		// 0 = bez limitu
+		// 1.2.3: potvrzení i přesným dotykem hran (long: Low = High M2), jako CW Challenger. false = celá za hranou.
+		public bool				ConfirmOnTouch;
 		// true = sbírat události pro ladicí výpis (TakeEvents). false = žádná režie.
 		public bool				CollectEvents;
 
@@ -814,6 +823,16 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 		public static bool IsNegative(double high, double low, double close) { return Side(high, low, close) < 0; }
 		public static bool IsPositive(double high, double low, double close) { return Side(high, low, close) > 0; }
 
+		// Potvrzuje svíčka kandidáta? Celá za hranou (long: Low > High[m2], short: High < Low[m2]);
+		// s ConfirmOnTouch stačí i přesný dotyk (tolerance jako u Side, kvůli double u ticků 0.01 apod.).
+		private bool Confirms(bool isLong, double high, double low, Candidate c)
+		{
+			if (!ConfirmOnTouch)
+				return isLong ? low > c.High : high < c.Low;
+			double tol = RelEps * Math.Max(Math.Abs(high), Math.Abs(low));
+			return isLong ? low >= c.High - tol : high <= c.Low + tol;
+		}
+
 		// Volat jednou za každou UZAVŘENOU svíčku, ve vzestupném pořadí indexů.
 		public void AddBar(int bar, double high, double low, double close)
 		{
@@ -824,8 +843,8 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 				LastBar = bar;
 				int firstNew = zones.Count;
 
-				// (1) Čekající kandidáti – potvrzení svíčkou celou za hranou (long: Low > High[m2], short: High < Low[m2]),
-				//     nemusí být bezprostředně následující. Jedna svíčka může potvrdit víc kandidátů.
+				// (1) Čekající kandidáti – potvrzení svíčkou celou za hranou (long: Low > High[m2], short: High < Low[m2];
+				//     s ConfirmOnTouch i přesný dotyk), nemusí být bezprostředně následující. Jedna svíčka může potvrdit víc kandidátů.
 				//     AllPending: zrušení, když svíčka zavře za opačnou hranou dřív, než přišlo potvrzení.
 				if (Mode == M2ZonesCandidateMode.HH_LL_OB_GAP)
 				{
@@ -907,7 +926,7 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 			int newest = -1;
 			if (NewestConfirmedOnly)
 				for (int i = list.Count - 1; i >= 0; i--)
-					if (isLong ? low > list[i].High : high < list[i].Low)
+					if (Confirms(isLong, high, low, list[i]))
 					{
 						newest = i;
 						break;
@@ -925,7 +944,7 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 				}
 
 				// Za indexem newest už nic potvrzené není (newest je poslední potvrzený), stačí stejná podmínka.
-				if (isLong ? low > c.High : high < c.Low)
+				if (Confirms(isLong, high, low, c))
 				{
 					zones.Add(NewZone(isLong, c, bar));
 					AddEvent(M2EventKind.Confirmed, isLong, c.Bar, bar, c.High, c.Low);
@@ -971,7 +990,7 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 			for (int i = 0; i < list.Count; i++)
 			{
 				Candidate c = list[i];
-				if (!(isLong ? low > c.High : high < c.Low))
+				if (!Confirms(isLong, high, low, c))
 					continue;
 
 				if (c.Bar == bar - 2)
