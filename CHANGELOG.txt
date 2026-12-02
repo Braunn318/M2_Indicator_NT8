@@ -1,8 +1,9 @@
 ## 1.2.2 - 2026-12-02
-- Nová volba "Challenger behaviour" (ChallengerBehaviour, Logika, výchozí vypnuto) – chování jako indikátor Challenger v CWCharts. Jen pro CandidateMode = AllPending
-- Když se nově potvrzená M2 překrývá se starší netestovanou M2 ve stejném směru – boxy se protínají cenově (range High–Low) i časově (nová M2 svíčka nejpozději na potvrzovací svíčce starší) – platí jen nejnovější a starší se smaže. Testované a prolomené M2 zůstávají
-- Rozhoduje stav v okamžiku potvrzení (před testem / prolomením na potvrzovací svíčce). DebugLog: SMAZÁNO (Challenger)
-- Vypnuto = beze změny; M2 Trend AOS beze změny (vlastnost není NinjaScriptProperty, engine má výchozí vypnuto)
+- Limity zón podle návodu CW Challenger (M2) v CWcharts, skupina Logika, platí pro všechny CandidateMode:
+- "Počet zón na stranu (0 = všechny)" (MaxZonesPerSide): v každém směru se kreslí jen N nejnovějších M2 (počítají se zobrazené, včetně testovaných a prolomených, pokud nejsou skryté nebo smazané). Starší se jen nekreslí – když novější zmizí (průraz se zapnutým mazáním, stáří), starší se znovu ukáže. CW výchozí 200
+- "Max. stáří zóny (svíček, 0 = bez limitu)" (MaxZoneAgeBars): zóna zmizí N svíček po potvrzení, v jakémkoli stavu. CW výchozí 2000 (u CW znamená 0 = 20 000)
+- "Mazat zóny proražené zavírací cenou" (DeleteBrokenZones): prolomená zóna se smaže úplně (na rozdíl od ShowBroken, který ji jen skryje) a nepočítá se do počtu na stranu
+- Výchozí 0 / 0 / ne = beze změny; M2 Trend AOS beze změny (vlastnosti nejsou NinjaScriptProperty, engine má výchozí hodnoty)
 
 ## 1.2.1 - 2026-12-02
 - Nové "Krytí – rámeček a hrana netestované (%)" (OpacityUntestedEdge, Vzhled, výchozí 100 %): zesvětlí rámeček boxu i vodorovnou hranu netestované M2; výplň dál řídí "Krytí – netestovaná". 0 = rámeček i hrana neviditelné
