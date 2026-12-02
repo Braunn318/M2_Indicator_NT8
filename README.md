@@ -29,7 +29,8 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
 | Vzhled | Tečka testu | černá | tečka v místě prvního testu |
 | Vzhled | Krytí – netestovaná / testovaná / prolomená | 70 / 12 / 8 % | krytí výplně boxu |
 | Vzhled | Krytí – rámeček a hrana netestované | 100 % | krytí rámečku boxu a vodorovné hrany netestované M2 (0 = neviditelné) |
-| Vzhled | Čára – netestovaná / testovaná / prolomená | ano / ano / ano | kreslit vodorovnou hranu od boxu doprava, pro každý stav zvlášť |
+| Vzhled | Čára – netestovaná | ano | kreslit vodorovnou hranu od boxu doprava |
+| Vzhled | Čára – testovaná / prolomená | Full / Full | Full = do aktuální svíčky / do prolomení, ToFirstTest = jen do prvního testu, Hidden = bez čáry |
 | Vzhled | EdgeWidth | 1 | tloušťka hrany |
 | Vzhled | ShowTestMarker | ano | tečka na hraně v místě prvního testu |
 | Vzhled | ShowChartLabel | ne | vypisovat název indikátoru vlevo nahoře v grafu (v okně Indicators je název vidět vždy) |
@@ -99,7 +100,8 @@ Prověřeno 1. 11. 2026:
 
 ## Historie
 - **1.2.1 (2026-12-02)** – nové „Krytí – rámeček a hrana netestované (%)“ (výchozí 100 % = beze změny) a přepínače
-  „Čára – netestovaná / testovaná / prolomená“ pro vypnutí vodorovné hrany u každého stavu zvlášť.
+  „Čára – netestovaná / testovaná / prolomená“ pro vypnutí vodorovné hrany u každého stavu zvlášť; u testované
+  a prolomené lze hranu zkrátit jen do prvního testu (ToFirstTest).
 - **1.2.0 (2026-11-13)** – nová varianta CandidateMode = HH_LL_OB_GAP (HH/LL/OB/GAP): vyhrává 123Gap > outside
   svíčka > vyšší low (short) / nižší high (long); po potvrzení se ostatní čekající zahodí. Default zůstává AllPending.
   Nápis M2_L / M2_S (ShowM2Labels): prolomená v pravém horním rohu boxu, netestovaná nad pravým koncem hrany.

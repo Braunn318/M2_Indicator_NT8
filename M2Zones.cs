@@ -7,7 +7,8 @@
 // - Calculate.OnBarClose, bez repaintu. Čekající kandidáti se nekreslí.
 //
 // 1.2.1 (2026-12-02): Krytí – rámeček a hrana netestované (%) (OpacityUntestedEdge, default 100 = beze změny);
-//                     Čára – netestovaná / testovaná / prolomená: vodorovnou hranu lze vypnout pro každý stav zvlášť.
+//                     Čára – netestovaná (zap/vyp) a testovaná / prolomená (Full / ToFirstTest / Hidden): hranu lze
+//                     vypnout pro každý stav zvlášť, u testované a prolomené i zkrátit jen do prvního testu.
 // 1.2.0 (2026-11-13): CandidateMode = HH_LL_OB_GAP (varianta HH/LL/OB/GAP, docs/UPRESNENI_M2.md) – z čekajících
 //                     kandidátů vyhrává 123Gap (svíčka 3 celá za svíčkou 1) > outside svíčka (na její potvrzení se čeká)
 //                     > short vyšší Low / long nižší High. Po potvrzení se ostatní čekající ve směru zahodí. Výchozí
@@ -49,6 +50,14 @@ public enum M2ZonesPreviousMode
 	Keep,
 	Dim,
 	Hide
+}
+
+// 1.2.1: vodorovná hrana testované / prolomené M2.
+public enum M2ZonesLineMode
+{
+	Full,			// do aktuální svíčky (prolomená: do prolomení)
+	ToFirstTest,	// jen do prvního testu
+	Hidden			// bez čáry
 }
 
 // Namespace .Braunn = složka „Braunn“ v seznamu indikátorů NT8 (stejně jako TradeSaber). Neměnit.
@@ -137,8 +146,8 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 				OpacityBroken				= 8;
 				OpacityUntestedEdge			= 100;
 				ShowLineUntested			= true;
-				ShowLineTested				= true;
-				ShowLineBroken				= true;
+				LineTested					= M2ZonesLineMode.Full;
+				LineBroken					= M2ZonesLineMode.Full;
 				EdgeWidth					= 1;
 				ShowTestMarker				= true;
 				ShowChartLabel				= false;
@@ -287,14 +296,18 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 			return b ?? Brushes.Gray;
 		}
 
-		// Vodorovná hrana od boxu doprava – lze vypnout pro každý stav zvlášť (1.2.1).
-		private bool ShowLineFor(int style)
+		// Koncový bar vodorovné hrany, -1 = hranu nekreslit (1.2.1).
+		private int LineEndBar(int style, int testBar, int endBar)
 		{
-			if (style == StyleBroken)
-				return ShowLineBroken;
-			if (style == StyleTested)
-				return ShowLineTested;
-			return ShowLineUntested;
+			if (style == StyleUntested)
+				return ShowLineUntested ? endBar : -1;
+
+			M2ZonesLineMode mode = style == StyleBroken ? LineBroken : LineTested;
+			if (mode == M2ZonesLineMode.Hidden)
+				return -1;
+			if (mode == M2ZonesLineMode.ToFirstTest && testBar >= 0)
+				return Math.Min(testBar, endBar);
+			return endBar;
 		}
 
 		private static Brush Frozen(Brush b)
@@ -414,11 +427,14 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 					else
 						RenderTarget.DrawRectangle(rect, edge, style == StyleUntested ? 2f : 1f);
 
-					// Hrana od potvrzovací svíčky doprava – do prolomení, jinak do aktuální svíčky.
-					if (xEnd > xConf && ShowLineFor(style))
+					// Hrana od potvrzovací svíčky doprava – do prolomení, jinak do aktuální svíčky;
+					// u testované / prolomené volitelně jen do prvního testu.
+					int lineEnd = LineEndBar(style, z.TestBar, endBar);
+					float xLineEnd = lineEnd >= 0 ? chartControl.GetXByBarIndex(ChartBars, lineEnd) + halfBar : xConf;
+					if (xLineEnd > xConf)
 					{
 						SharpDX.Vector2 p1 = new SharpDX.Vector2(xConf, yEdge);
-						SharpDX.Vector2 p2 = new SharpDX.Vector2(xEnd, yEdge);
+						SharpDX.Vector2 p2 = new SharpDX.Vector2(xLineEnd, yEdge);
 						if (stroke != null)
 							RenderTarget.DrawLine(p1, p2, edge, edgeWidth, stroke);
 						else
@@ -600,11 +616,11 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 		[Display(Name = "Čára – netestovaná", Description = "Kreslit vodorovnou hranu od boxu doprava.", Order = 20, GroupName = "Vzhled")]
 		public bool ShowLineUntested { get; set; }
 
-		[Display(Name = "Čára – testovaná", Description = "Kreslit vodorovnou hranu od boxu doprava.", Order = 21, GroupName = "Vzhled")]
-		public bool ShowLineTested { get; set; }
+		[Display(Name = "Čára – testovaná", Description = "Full = do aktuální svíčky, ToFirstTest = jen do prvního testu, Hidden = bez čáry.", Order = 21, GroupName = "Vzhled")]
+		public M2ZonesLineMode LineTested { get; set; }
 
-		[Display(Name = "Čára – prolomená", Description = "Kreslit vodorovnou hranu od boxu doprava.", Order = 22, GroupName = "Vzhled")]
-		public bool ShowLineBroken { get; set; }
+		[Display(Name = "Čára – prolomená", Description = "Full = do prolomení, ToFirstTest = jen do prvního testu, Hidden = bez čáry.", Order = 22, GroupName = "Vzhled")]
+		public M2ZonesLineMode LineBroken { get; set; }
 
 		[Range(1, 10)]
 		[Display(Name = "EdgeWidth", Description = "Tloušťka hrany.", Order = 23, GroupName = "Vzhled")]
