@@ -17,7 +17,7 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
 | Logika | ShowLong / ShowShort | ano / ano | kreslit long / short M2 |
 | Logika | ShowBroken | ano | prolomené M2 šedě (backtest); vypnuto = čistší live graf |
 | Logika | MaxHistoryBars | 2000 | jak daleko dozadu držet prolomené zóny (0 = bez limitu) |
-| Logika | CandidateMode | AllPending | **1.1**: AllPending = každá negativní / pozitivní svíčka čeká, dokud se nepotvrdí nebo nezruší; OnlyLast = chování 1.0.x (jen pro porovnání); **1.2**: HH_LL_OB_GAP = varianta HH/LL/OB/GAP (viz níže) |
+| Logika | CandidateMode | AllPending | **1.1**: AllPending = každá negativní / pozitivní svíčka čeká, dokud se nepotvrdí nebo nezruší; OnlyLast = chování 1.0.x (jen pro porovnání); **1.2**: HH_LL_OB_GAP = varianta HH/LL/OB/GAP (viz níže); **1.2.4**: CW_Challenger = stejné zóny jako CW Challenger (viz níže) |
 | Logika | MaxPendingBars | 0 | **1.1**: kandidát starší než N svíček se zahodí (jen výkon); 0 = bez limitu |
 | Logika | NewestConfirmedOnly | ano | **1.1.1**: když jedna svíčka potvrdí víc kandidátů, kreslí se jen nejnovější; starší čekající ve stejném směru se zahodí (žádné dva boxy v sobě). Vypnuto = chování 1.1.0 |
 | Logika | Počet zón na stranu / Max. stáří zóny / Mazat zóny proražené zavírací cenou | 0 / 0 / ne | **1.2.2**, limity zón jako CW Challenger (M2): kreslí se jen N nejnovějších zón na stranu; zóna zmizí N svíček po potvrzení; proražená (close za opačnou hranou) se smaže. 0 / ne = beze změny. CW výchozí 200 / 2000 / ne |
@@ -64,6 +64,13 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
   na tick (long: Low = High M2). Zapnuto = stejně; vypnuto (výchozí) = svíčka musí být celá za hranou. Platí pro všechny
   CandidateMode. Prolomené zóny CW kreslí dál v barvě směru – pro podobný vzhled zapnout ShowBroken a zvýšit krytí
   / změnit barvu prolomené.
+- **Shoda s CW Challenger (1.2.4, CandidateMode = CW_Challenger)**: jeden přepínač, se kterým M2Zones označí stejné
+  svíčky jako CW Challenger (M2) v CWcharts. Pravidla jsou odvozená z dat (ES 30m z NT8, stejná data jako v CWcharts)
+  a ověřená proti 30 boxům Challengeru (30. 11.–4. 12. 2026) – žádný nechybí, žádný navíc:
+  kandidát = close pod / nad 50 % range; všichni kandidáti čekají **bez zrušení**; potvrzení svíčkou celou za hranou
+  **i přesným dotykem**; svíčka potvrdí jen nejnovějšího; **překryv** – starší zóna zmizí, když M2 novější zóny ve stejném
+  směru leží mezi její M2 a potvrzovací svíčkou (DebugLog `PŘEKRYTO`). NewestConfirmedOnly, MaxPendingBars a Potvrzení
+  i dotykem se v tomto režimu nepoužijí. Vzhled (prolomené, krytí) a limity zón (1.2.2) se nastavují jako dosud.
 - **Box** = range M2 svíčky od M2 po potvrzovací svíčku. **Hrana** = čára od potvrzení doprava až do aktuální
   (tvořící se) svíčky – je vidět hned po potvrzení (1.1.1; dřív končila na poslední uzavřené svíčce).
 - **Netestovaná**: sytá barva, plná hrana. **Testovaná** (první dotek hrany po potvrzení): stejná barva, nízké krytí, přerušovaná.
@@ -94,6 +101,8 @@ Vlastní M2 indikátor pro NinjaTrader 8 podle `ZADANI_M2_INDIKATOR.md` (vault T
 - [ ] **1.1.1** Hrana nové M2 je vidět hned na tvořící se svíčce po potvrzení a vede až k ní.
 - [ ] **1.2** CandidateMode = HH_LL_OB_GAP: v DebugLog u každé M2 zkontrolovat, že vyhrál gap / outside / nejlepší
       low (high) a ostatní jsou `NAHRAZENO`; mezi M2 a potvrzovací svíčkou žádná další M2 ve stejném směru.
+- [ ] **1.2.4** CandidateMode = CW_Challenger: ES 30m vedle CW Challengeru v CWcharts – stejné boxy (např. 2. 12. 2026
+      short 13:30 → 16:30 je, long 30. 11. 12:30 a 1. 12. 15:00 / 16:00 nejsou).
 - [ ] **1.2.3** Potvrzení i dotykem = ano: M2, jejíž potvrzovací svíčka má low přesně na high M2 (long), se nakreslí;
       vypnuto se nenakreslí. Porovnat s CW Challengerem na stejném úseku.
 - [ ] **1.2.2** Počet zón na stranu = 3: v každém směru jsou vidět max. 3 nejnovější M2. Mazat proražené = ano:
@@ -111,6 +120,7 @@ Prověřeno 1. 11. 2026:
 - Chyba v Logu `Indicator 'Footprints' … only 4 bars` patří vendor indikátoru Footprints (málo barů), ne M2Zones.
 
 ## Historie
+- **1.2.4 (2026-12-04)** – CandidateMode = CW_Challenger: stejné zóny jako CW Challenger (M2) v CWcharts.
 - **1.2.3 (2026-12-02)** – Potvrzení i dotykem (na tick) jako CW Challenger (Logika; výchozí vypnuto = beze změny).
 - **1.2.2 (2026-12-02)** – limity zón jako CW Challenger (M2): Počet zón na stranu, Max. stáří zóny a Mazat zóny
   proražené zavírací cenou (Logika; výchozí = beze změny).

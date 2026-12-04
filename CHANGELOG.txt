@@ -1,3 +1,10 @@
+## 1.2.4 - 2026-12-04
+- Nová hodnota CandidateMode = CW_Challenger: M2Zones označí stejné svíčky jako CW Challenger (M2) v CWcharts. Pravidla odvozená z dat a ověřená na ES 30m proti 30 boxům Challengeru (30. 11.–4. 12. 2026), žádný nechybí, žádný navíc:
+- kandidát = svíčka s close pod / nad 50 % range (jako dosud), všichni kandidáti čekají bez zrušení (close za opačnou hranou kandidáta neruší)
+- potvrzení svíčkou celou za hranou včetně přesného dotyku; když svíčka potvrdí víc kandidátů, platí jen nejnovější
+- překryv: starší zóna zmizí, když M2 novější zóny ve stejném směru leží mezi její M2 a potvrzovací svíčkou (DebugLog: PŘEKRYTO)
+- NewestConfirmedOnly, MaxPendingBars a Potvrzení i dotykem se v režimu CW_Challenger nepoužijí. Výchozí režim zůstává AllPending – M2 Trend AOS a uložené šablony beze změny
+
 ## 1.2.3 - 2026-12-02
 - Nové "Potvrzení i dotykem (na tick)" (ConfirmOnTouch, Logika, výchozí vypnuto): svíčka potvrdí M2, i když se hrany přesně dotýkají (long: Low = High M2, short: High = Low M2), jako CW Challenger. Vypnuto = svíčka musí být celá za hranou (dosavadní chování). Platí pro všechny CandidateMode
 - M2 Trend AOS beze změny (vlastnost není NinjaScriptProperty, engine má výchozí vypnuto)

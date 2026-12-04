@@ -6,6 +6,10 @@
 // - Vzhled určuje jen stav (netestovaná / testovaná / prolomená), nikdy stáří zóny.
 // - Calculate.OnBarClose, bez repaintu. Čekající kandidáti se nekreslí.
 //
+// 1.2.4 (2026-12-04): CandidateMode = CW_Challenger – stejné zóny jako CW Challenger (M2) v CWcharts (ověřeno na ES 30m
+//                     proti 30 boxům Challengeru): všichni kandidáti čekají bez zrušení, potvrzení i dotykem, jen
+//                     nejnovější potvrzený, a překryv – starší zóna zmizí, když M2 novější zóny ve stejném směru leží
+//                     mezi její M2 a potvrzovací svíčkou.
 // 1.2.3 (2026-12-02): Potvrzení i dotykem (ConfirmOnTouch, Logika, default vypnuto): svíčka potvrdí M2 i když se
 //                     hrany přesně dotýkají (long: Low = High M2, short: High = Low M2), jako CW Challenger.
 // 1.2.2 (2026-12-02): limity zón jako CW Challenger (M2), Logika: Počet zón na stranu (MaxZonesPerSide), Max. stáří
@@ -106,7 +110,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 		// Jen pro datové vlákno (DebugLog).
 		private readonly List<M2Event> pendingEvents = new List<M2Event>();
 
-		private const string M2ZonesVersion = "1.2.3";
+		private const string M2ZonesVersion = "1.2.4";
 
 		// V okně Indicators (klony ve SetDefaults / Configure) je vidět název.
 		// V běžícím grafu se text vlevo nahoře nevypisuje, pokud není zapnuté ShowChartLabel.
@@ -237,7 +241,9 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 					case M2EventKind.Cancelled:	what = "ZRUŠENO svíčkou " + BarTime(e.EventBar); break;
 					case M2EventKind.Expired:	what = "ZAHOZENO (MaxPendingBars) " + BarTime(e.EventBar); break;
 					case M2EventKind.Tested:	what = "TEST " + BarTime(e.EventBar); break;
-					case M2EventKind.Superseded:	what = "NAHRAZENO novější M2 potvrzenou svíčkou " + BarTime(e.EventBar); break;					default:					what = "PROLOMENO " + BarTime(e.EventBar); break;
+					case M2EventKind.Superseded:	what = "NAHRAZENO novější M2 potvrzenou svíčkou " + BarTime(e.EventBar); break;
+					case M2EventKind.Overlapped:	what = "PŘEKRYTO novější M2 (CW_Challenger), svíčka " + BarTime(e.EventBar); break;
+					default:					what = "PROLOMENO " + BarTime(e.EventBar); break;
 				}
 				Print(string.Format("{0} | {1} | {2} | {3} | {4}",
 					Bars.GetTime(e.M2Bar).ToString("yyyy-MM-dd HH:mm:ss"), e.IsLong ? "LONG" : "SHORT", what,
@@ -514,7 +520,7 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 
 		// Nové v 1.1. Bez [NinjaScriptProperty] – generovaný M2Zones(showLong, showShort, showBroken, maxHistoryBars)
 		// zůstává stejný (volá ho M2 Trend AOS).
-		[Display(Name = "CandidateMode", Description = "AllPending = každá negativní / pozitivní svíčka čeká na potvrzení, dokud se nepotvrdí nebo nezruší (close za opačnou hranou). OnlyLast = chování 1.0.x (jen nejnovější kandidát v každém směru), jen pro porovnání. HH_LL_OB_GAP = varianta HH/LL/OB/GAP: vyhrává nejlepší kandidát – 123Gap > outside svíčka (čeká se na její potvrzení) > short vyšší Low / long nižší High; po potvrzení se ostatní čekající ve směru zahodí.", Order = 6, GroupName = "Logika")]
+		[Display(Name = "CandidateMode", Description = "AllPending = každá negativní / pozitivní svíčka čeká na potvrzení, dokud se nepotvrdí nebo nezruší (close za opačnou hranou). OnlyLast = chování 1.0.x (jen nejnovější kandidát v každém směru), jen pro porovnání. HH_LL_OB_GAP = varianta HH/LL/OB/GAP: vyhrává nejlepší kandidát – 123Gap > outside svíčka (čeká se na její potvrzení) > short vyšší Low / long nižší High; po potvrzení se ostatní čekající ve směru zahodí. CW_Challenger = stejné zóny jako CW Challenger (M2) v CWcharts: všichni kandidáti čekají bez zrušení, potvrzení i dotykem, jen nejnovější potvrzený a starší zóna zmizí, když M2 novější zóny ve stejném směru leží mezi její M2 a potvrzovací svíčkou. NewestConfirmedOnly, MaxPendingBars a Potvrzení i dotykem se v tomto režimu nepoužijí.", Order = 6, GroupName = "Logika")]
 		public M2ZonesCandidateMode CandidateMode { get; set; }
 
 		[Range(0, int.MaxValue)]
@@ -707,11 +713,14 @@ namespace NinjaTrader.NinjaScript.Indicators.Braunn
 // Globální namespace jako M2ZonesPreviousMode (enum vlastnosti indikátoru).
 // HH_LL_OB_GAP (1.2, docs/UPRESNENI_M2.md): z čekajících kandidátů vyhrává nejlepší – 123Gap > outside svíčka >
 // short vyšší Low / long nižší High. Po potvrzení pattern končí, ostatní čekající ve směru se zahodí.
+// CW_Challenger (1.2.4): stejné zóny jako CW Challenger (M2) v CWcharts – všichni čekají bez zrušení, potvrzení
+// i dotykem, jen nejnovější potvrzený, a překryv (novější M2 mezi M2 a potvrzením starší zóny tu starší smaže).
 public enum M2ZonesCandidateMode
 {
 	AllPending,
 	OnlyLast,
-	HH_LL_OB_GAP
+	HH_LL_OB_GAP,
+	CW_Challenger
 }
 
 namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
@@ -749,7 +758,8 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 		Expired,
 		Tested,
 		Broken,
-		Superseded
+		Superseded,
+		Overlapped
 	}
 
 	// Událost pro ladicí výpis (DebugLog). M2Bar = svíčka M2 / kandidáta, EventBar = svíčka, která událost způsobila.
@@ -783,6 +793,8 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 		private readonly List<Candidate>	longPending		= new List<Candidate>();
 		private readonly List<Candidate>	shortPending	= new List<Candidate>();
 		private readonly List<M2Event>		events			= new List<M2Event>();
+		// CW_Challenger: všechny potvrzené zóny {long ? 1 : 0, M2Bar, ConfBar} pro pravidlo překryvu.
+		private readonly List<int[]>		cwConfirmed		= new List<int[]>();
 
 		public readonly object	Sync			= new object();
 		public int				MaxHistoryBars	= 2000;
@@ -827,7 +839,7 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 		// s ConfirmOnTouch stačí i přesný dotyk (tolerance jako u Side, kvůli double u ticků 0.01 apod.).
 		private bool Confirms(bool isLong, double high, double low, Candidate c)
 		{
-			if (!ConfirmOnTouch)
+			if (!ConfirmOnTouch && Mode != M2ZonesCandidateMode.CW_Challenger)
 				return isLong ? low > c.High : high < c.Low;
 			double tol = RelEps * Math.Max(Math.Abs(high), Math.Abs(low));
 			return isLong ? low >= c.High - tol : high <= c.Low + tol;
@@ -841,7 +853,6 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 				if (bar <= LastBar)
 					return;
 				LastBar = bar;
-				int firstNew = zones.Count;
 
 				// (1) Čekající kandidáti – potvrzení svíčkou celou za hranou (long: Low > High[m2], short: High < Low[m2];
 				//     s ConfirmOnTouch i přesný dotyk), nemusí být bezprostředně následující. Jedna svíčka může potvrdit víc kandidátů.
@@ -858,11 +869,12 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 				}
 
 				// (2) Stav potvrzených zón – test hrany a prolomení (close za opačnou hranou).
-				//     Zóny potvrzené touto svíčkou se přeskočí (potvrzovací svíčka není test).
-				for (int i = 0; i < firstNew; i++)
+				//     Zóny potvrzené touto svíčkou se přeskočí (potvrzovací svíčka není test). Podle ConfBar, ne podle
+				//     indexu: CW_Challenger v kroku (1) může starší zóny smazat (překryv).
+				for (int i = 0; i < zones.Count; i++)
 				{
 					M2Zone z = zones[i];
-					if (z.State == M2ZoneState.Broken)
+					if (z.ConfBar == bar || z.State == M2ZoneState.Broken)
 						continue;
 
 					bool touched	= z.IsLong ? low <= z.High : high >= z.Low;
@@ -919,12 +931,14 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 		private void ProcessPending(List<Candidate> list, bool isLong, int bar, double high, double low, double close)
 		{
 			bool allPending = Mode == M2ZonesCandidateMode.AllPending;
+			bool cw = Mode == M2ZonesCandidateMode.CW_Challenger;
 
 			// 1.1.1 NewestConfirmedOnly: když svíčka potvrdí víc kandidátů, platí jen nejnovější z nich.
 			// Všichni starší čekající ve stejném směru (potvrzení i nepotvrzení) se zahodí – žádné dva boxy v sobě.
 			// Novější kandidáti za ním čekají dál. Seznam je seřazený vzestupně podle Bar.
+			// CW_Challenger: vždy (bez ohledu na vlastnost), bez zrušení a bez MaxPendingBars.
 			int newest = -1;
-			if (NewestConfirmedOnly)
+			if (NewestConfirmedOnly || cw)
 				for (int i = list.Count - 1; i >= 0; i--)
 					if (Confirms(isLong, high, low, list[i]))
 					{
@@ -946,8 +960,11 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 				// Za indexem newest už nic potvrzené není (newest je poslední potvrzený), stačí stejná podmínka.
 				if (Confirms(isLong, high, low, c))
 				{
-					zones.Add(NewZone(isLong, c, bar));
 					AddEvent(M2EventKind.Confirmed, isLong, c.Bar, bar, c.High, c.Low);
+					if (cw)
+						AddZoneChallenger(NewZone(isLong, c, bar), bar);
+					else
+						zones.Add(NewZone(isLong, c, bar));
 					continue;
 				}
 
@@ -969,6 +986,40 @@ namespace NinjaTrader.NinjaScript.Indicators.M2ZonesCore
 			}
 			if (keep < list.Count)
 				list.RemoveRange(keep, list.Count - keep);
+		}
+
+		// 1.2.4 CW_Challenger – překryv: zóna X ve stejném směru zmizí, když M2 novější zóny Y leží mezi M2 svíčkou X
+		// a její potvrzovací svíčkou (X.M2Bar < Y.M2Bar < X.ConfBar). Platí obousměrně: novější zóna smaže starší,
+		// a starší potvrzená až po novější se vůbec nepřidá. Porovnává se se všemi potvrzenými zónami (cwConfirmed),
+		// i s těmi, které už zmizely (překryv, stáří, mazání prolomených) – stejně jako CW.
+		private void AddZoneChallenger(M2Zone n, int bar)
+		{
+			bool blocked = false;
+			for (int i = 0; i < cwConfirmed.Count; i++)
+			{
+				int[] y = cwConfirmed[i];
+				if ((y[0] == 1) == n.IsLong && y[1] > n.M2Bar && y[1] < n.ConfBar)
+				{
+					blocked = true;
+					break;
+				}
+			}
+			cwConfirmed.Add(new[] { n.IsLong ? 1 : 0, n.M2Bar, n.ConfBar });
+
+			for (int i = zones.Count - 1; i >= 0; i--)
+			{
+				M2Zone x = zones[i];
+				if (x.IsLong == n.IsLong && x.M2Bar < n.M2Bar && n.M2Bar < x.ConfBar)
+				{
+					AddEvent(M2EventKind.Overlapped, x.IsLong, x.M2Bar, bar, x.High, x.Low);
+					zones.RemoveAt(i);
+				}
+			}
+
+			if (blocked)
+				AddEvent(M2EventKind.Overlapped, n.IsLong, n.M2Bar, bar, n.High, n.Low);
+			else
+				zones.Add(n);
 		}
 
 		// 1.2 HH_LL_OB_GAP (docs/UPRESNENI_M2.md). Pattern = M2 … potvrzovací svíčka, uvnitř žádná další M2.
